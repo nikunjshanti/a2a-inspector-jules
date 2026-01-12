@@ -4,7 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "prebuild": "mkdir -p public/static && cp src/css/*.css public/static/",
     "build": "esbuild src/script.ts --bundle --outfile=public/script.js --platform=browser",
+    "build:watch": "esbuild src/script.ts --bundle --outfile=public/script.js --platform=browser --watch=forever",
     "lint": "gts lint",
     "clean": "gts clean",
     "compile": "tsc",

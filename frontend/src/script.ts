@@ -1,6 +1,14 @@
 import {io} from 'socket.io-client';
 import {marked} from 'marked';
 import DOMPurify from 'dompurify';
+import {
+  AgentCard,
+  getSavedAgentCards,
+  saveAgentCard,
+  deleteAgentCard,
+  getLastUsedAgent,
+  setLastUsedAgent,
+} from './agentCardStore';
 
 // A2A File types (matching spec)
 interface FileBase {
@@ -78,6 +86,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const highlightDark = document.getElementById(
     'highlight-dark',
   ) as HTMLLinkElement;
+  const savedAgentsList = document.getElementById(
+    'saved-agents-list',
+  ) as HTMLUListElement;
+  const newAgentAliasInput = document.getElementById(
+    'new-agent-alias',
+  ) as HTMLInputElement;
+  const newAgentUrlInput = document.getElementById(
+    'new-agent-url',
+  ) as HTMLInputElement;
+  const addAgentBtn = document.getElementById(
+    'add-agent-btn',
+  ) as HTMLButtonElement;
 
   const updateSyntaxHighlighting = (isDark: boolean) => {
     if (isDark) {
@@ -188,6 +208,52 @@ document.addEventListener('DOMContentLoaded', () => {
     thumbnail?: string; // for images
   }
   const attachments: Attachment[] = [];
+
+  const renderSavedAgentCards = () => {
+    const cards = getSavedAgentCards();
+    savedAgentsList.innerHTML = '';
+    cards.forEach(card => {
+      const li = document.createElement('li');
+      li.className = 'saved-agent-item';
+      li.innerHTML = `
+        <span class="agent-alias">${card.alias}</span>
+        <span class="agent-url">${card.url}</span>
+      `;
+      li.dataset.url = card.url;
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.textContent = 'x';
+      deleteBtn.className = 'delete-agent-btn';
+      deleteBtn.onclick = e => {
+        e.stopPropagation();
+        deleteAgentCard(card.url);
+        renderSavedAgentCards();
+      };
+
+      li.appendChild(deleteBtn);
+      li.onclick = () => {
+        agentCardUrlInput.value = card.url;
+        connectBtn.click();
+      };
+
+      savedAgentsList.appendChild(li);
+    });
+  };
+
+  addAgentBtn.addEventListener('click', () => {
+    const alias = newAgentAliasInput.value.trim();
+    const url = newAgentUrlInput.value.trim();
+
+    if (alias && url) {
+      if (saveAgentCard({alias, url})) {
+        renderSavedAgentCards();
+        newAgentAliasInput.value = '';
+        newAgentUrlInput.value = '';
+      } else {
+        alert('An agent with this URL already exists.');
+      }
+    }
+  });
 
   debugHandle.addEventListener('mousedown', (e: MouseEvent) => {
     const target = e.target as HTMLElement;
@@ -681,6 +747,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!agentCardUrl) {
       alert('Please enter an agent card URL.');
       return;
+    }
+
+    const cards = getSavedAgentCards();
+    const card = cards.find(c => c.url === agentCardUrl);
+    if (card) {
+      setLastUsedAgent(card);
     }
 
     // If no protocol is specified, prepend http://
@@ -1239,5 +1311,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     chatMessages.appendChild(messageElement);
     chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+  // Initial render of saved agent cards
+  renderSavedAgentCards();
+
+  const lastUsedAgent = getLastUsedAgent();
+  if (lastUsedAgent) {
+    agentCardUrlInput.value = lastUsedAgent.url;
+    connectBtn.click();
   }
 });
